@@ -6,9 +6,567 @@
 | Muhammad Yusuf | 5027251067 |
 | Azhari Rahma Putri | 5027251114 |
 
-## Laporan
+## Laporan Resmi Praktikum Modul 5: Operation Geofront
+**Komunikasi Data & Jaringan Komputer 2026**
+
+| | |
+|---|---|
+| Kelompok | K25 |
+| Prefix IP | `10.80.0.0/16` |
+| Image Docker | `ardhptr21/debinet:latest` |
+| Tools | GNS3 |
+| Lokasi script | `/root` di tiap node (salinan ada di folder `scripts/`) |
+
+## Daftar Isi
+- [Status Pengerjaan](#status-pengerjaan)
+- [Topologi dan Konvensi](#topologi-dan-konvensi)
+- [Babak 1: Membangun Geofront (Soal 1 sampai 8)](#soal-1-markas-tanpa-peta-vlsm)
+- [Babak 2: Sabotase dan Hantu MAGI (Soal 9 sampai 12)](#soal-9-jalur-belakang-diutak-atik)
+- [Soal 13 sampai 20](#soal-13-sampai-20)
+- [Struktur Repository](#struktur-repository)
+
+## Status Pengerjaan
+
+| Soal | Topik | Status | Catatan bukti |
+|---|---|---|---|
+| 1 | VLSM dan pohon IP | Selesai | Tabel dan pohon ada; template spreadsheet belum diisi |
+| 2 | IP router dan forwarding | Selesai | Screenshot `ip -br` baru untuk Gendou, Shigeru, Misato; sisanya perlu ditambah |
+| 3 | Routing statis | Selesai | Lengkap |
+| 4 | NAT dan DNS | Selesai | Lengkap |
+| 5 | Firewall Gendou | Selesai | Lengkap |
+| 6 | IP statis host | Selesai | Screenshot ping gateway Unit-01 dan uji restart perlu ditambah |
+| 7 | Membangunkan MAGI | Selesai | Lengkap |
+| 8 | Kondisi normal Pen-Pen dan Tokyo3-Core | Selesai | Rename `tokyo3` menjadi `Tokyo3-Core` lalu ulangi tes port 80 |
+| 9 | Sabotase routing (Shigeru) | Selesai | Lengkap |
+| 10 | Sabotase NAT (Misato dan Gendou) | Selesai | Lengkap |
+| 11 | Casper jadi hantu | Selesai | Lengkap |
+| 12 | Sabotase firewall (Casper) | Selesai | Lengkap |
+| 13 sampai 20 | Lihat bagian akhir | Belum dikerjakan | |
+
+## Topologi dan Konvensi
+
+Topologi dari soal:
+
+![Topologi soal](img/00-topologi-soal.png)
+
+Topologi yang dibangun di GNS3 (label `ethX` tampak di tiap ujung kabel):
+
+![Topologi GNS3](img/00-topologi-gns3.png)
+
+Detail interface Yui (eth0 ke Gendou, eth1 ke Switch-Hangar, eth2 ke Mari, eth3 ke Rei, eth4 ke Shinji):
+
+![Interface Yui](img/00-yui-eth.png)
+
+Susunan router: Gendou terhubung langsung ke Hikari, Yui, Fuyutsuki, Shigeru, Misato, Kaji, dan Asuka. Cabang di bawahnya: Hikari (Kaworu), Yui (Rei, Shinji, Mari), Fuyutsuki (Maya, Toji), Shigeru (Makoto), Asuka (Kensuke, Ritsuko). Total 17 router dan 16 link antar-router.
+
+Konvensi yang dipakai:
+- Gateway tiap subnet adalah IP usable pertama; node di switch mengikuti urutan tabel soal.
+- Pada router, `eth0` menghadap ke atas (parent), kecuali Gendou yang `eth0`-nya ke NAT1.
+- Nameserver yang dipakai semua node: `8.8.8.8`.
+- Semua script berada di `/root` dan dapat dijalankan ulang tanpa menggandakan rule atau rute.
+
+---
+
+## Soal 1: Markas tanpa peta (VLSM)
+
+Prefix kelompok `10.80.0.0/16` dibagi dengan VLSM untuk 17 LAN dan 16 link antar-router, diurutkan dari kebutuhan terbesar. Tie-break sesuai soal: ukuran sama, LAN dulu daripada link, lalu urutan tabel. Link /30 diurutkan berdasarkan nomor router anak pada tabel soal (asumsi karena soal tidak menentukan urutan link).
+
+**Contoh hitungan satu subnet (Quarters, 500 host):**
+1. Kebutuhan IP usable = 500 host + 1 gateway (Rei) = 501.
+2. Ditambah alamat network dan broadcast, total 503 alamat.
+3. Pangkat dua terkecil yang memuat 503 adalah 2^9 = 512, jadi 9 bit host dan prefix = 32 - 9 = **/23**.
+4. Usable = 512 - 2 = 510, terpakai 501, sisa 9.
+5. Blok `10.80.0.0/23` mencakup `10.80.0.0` sampai `10.80.1.255`; gateway `10.80.0.1`.
+
+**Tabel LAN**
+
+| # | Subnet | Network | Prefix | Gateway | Broadcast | Terpakai | Sisa |
+|---|---|---|---|---|---|---|---|
+| 1 | Quarters (Rei) | 10.80.0.0 | /23 | 10.80.0.1 | 10.80.1.255 | 501 | 9 |
+| 2 | Comm (Hikari) | 10.80.2.0 | /24 | 10.80.2.1 | 10.80.2.255 | 201 | 53 |
+| 3 | Hangar (Yui) | 10.80.3.0 | /25 | 10.80.3.1 | 10.80.3.127 | 101 | 25 |
+| 4 | Bunker (Kensuke) | 10.80.3.128 | /26 | 10.80.3.129 | 10.80.3.191 | 56 | 6 |
+| 5 | Medic (Maya) | 10.80.3.192 | /27 | 10.80.3.193 | 10.80.3.223 | 27 | 3 |
+| 6 | Relay (Kaworu) | 10.80.3.224 | /27 | 10.80.3.225 | 10.80.3.255 | 26 | 4 |
+| 7 | Garden (Shinji) | 10.80.4.0 | /27 | 10.80.4.1 | 10.80.4.31 | 15 | 15 |
+| 8 | Dock (Mari) | 10.80.4.32 | /28 | 10.80.4.33 | 10.80.4.47 | 13 | 1 |
+| 9 | Lab (Ritsuko) | 10.80.4.48 | /29 | 10.80.4.49 | 10.80.4.55 | 6 | 0 |
+| 10 | Terminal (Fuyutsuki) | 10.80.4.56 | /29 | 10.80.4.57 | 10.80.4.63 | 4 | 2 |
+| 11 | Cage (Misato) | 10.80.4.64 | /29 | 10.80.4.65 | 10.80.4.71 | 4 | 2 |
+| 12 | Dogma (Toji) | 10.80.4.72 | /29 | 10.80.4.73 | 10.80.4.79 | 3 | 3 |
+| 13 | Monolith (Shigeru) | 10.80.4.80 | /29 | 10.80.4.81 | 10.80.4.87 | 3 | 3 |
+| 14 | Radar (Makoto) | 10.80.4.88 | /29 | 10.80.4.89 | 10.80.4.95 | 5 | 1 |
+| 15 | Archive (Asuka) | 10.80.4.96 | /30 | 10.80.4.97 | 10.80.4.99 | 2 | 0 |
+| 16 | Intel (Kaji) | 10.80.4.100 | /30 | 10.80.4.101 | 10.80.4.103 | 2 | 0 |
+| 17 | Cmd (Gendo) | 10.80.4.104 | /30 | 10.80.4.105 | 10.80.4.107 | 2 | 0 |
+
+**Tabel link router ke router** (semua /30; router atas memakai usable pertama, router anak usable kedua; terpakai 2, sisa 0)
+
+| Link | Network | Router atas | Router anak | Broadcast |
+|---|---|---|---|---|
+| L1 Yui-Rei | 10.80.4.108/30 | .109 | .110 | .111 |
+| L2 Gendou-Hikari | 10.80.4.112/30 | .113 | .114 | .115 |
+| L3 Gendou-Yui | 10.80.4.116/30 | .117 | .118 | .119 |
+| L4 Asuka-Kensuke | 10.80.4.120/30 | .121 | .122 | .123 |
+| L5 Fuyutsuki-Maya | 10.80.4.124/30 | .125 | .126 | .127 |
+| L6 Hikari-Kaworu | 10.80.4.128/30 | .129 | .130 | .131 |
+| L7 Yui-Shinji | 10.80.4.132/30 | .133 | .134 | .135 |
+| L8 Yui-Mari | 10.80.4.136/30 | .137 | .138 | .139 |
+| L9 Asuka-Ritsuko | 10.80.4.140/30 | .141 | .142 | .143 |
+| L10 Gendou-Fuyutsuki | 10.80.4.144/30 | .145 | .146 | .147 |
+| L11 Gendou-Misato | 10.80.4.148/30 | .149 | .150 | .151 |
+| L12 Fuyutsuki-Toji | 10.80.4.152/30 | .153 | .154 | .155 |
+| L13 Gendou-Shigeru | 10.80.4.156/30 | .157 | .158 | .159 |
+| L14 Shigeru-Makoto | 10.80.4.160/30 | .161 | .162 | .163 |
+| L15 Gendou-Asuka | 10.80.4.164/30 | .165 | .166 | .167 |
+| L16 Gendou-Kaji | 10.80.4.168/30 | .169 | .170 | .171 |
+
+**Pohon IP** (subnet jalur Dummy-Plug ke Armisael dilingkari merah: Lab, L9, L15, L13, Monolith):
+
+![Pohon IP](img/01-pohon-ip.svg)
+
+---
+
+## Soal 2: Geofront gelap gulita (IP router dan forwarding)
+
+Setiap interface router diberi IP sesuai soal 1, dan IP forwarding diaktifkan di semua router. Hanya Gendou yang memakai DHCP dari NAT1. Konfigurasi ditulis ke `/etc/network/interfaces` (permanen) dan dipasang langsung dengan `ip addr`.
+
+| Router | Interface | Terhubung ke | IP / prefix |
+|---|---|---|---|
+| Gendou | eth0 | NAT1 (DHCP) | DHCP dari NAT1 |
+| Gendou | eth1 | Switch-Cmd | 10.80.4.105/30 |
+| Gendou | eth2 | Fuyutsuki (L10) | 10.80.4.145/30 |
+| Gendou | eth3 | Shigeru (L13) | 10.80.4.157/30 |
+| Gendou | eth4 | Misato (L11) | 10.80.4.149/30 |
+| Gendou | eth5 | Kaji (L16) | 10.80.4.169/30 |
+| Gendou | eth6 | Asuka (L15) | 10.80.4.165/30 |
+| Gendou | eth7 | Hikari (L2) | 10.80.4.113/30 |
+| Gendou | eth8 | Yui (L3) | 10.80.4.117/30 |
+| Hikari | eth0 | Gendou (L2) | 10.80.4.114/30 |
+| Hikari | eth1 | Switch-Comm | 10.80.2.1/24 |
+| Hikari | eth2 | Kaworu (L6) | 10.80.4.129/30 |
+| Yui | eth0 | Gendou (L3) | 10.80.4.118/30 |
+| Yui | eth1 | Switch-Hangar | 10.80.3.1/25 |
+| Yui | eth2 | Mari (L8) | 10.80.4.137/30 |
+| Yui | eth3 | Rei (L1) | 10.80.4.109/30 |
+| Yui | eth4 | Shinji (L7) | 10.80.4.133/30 |
+| Rei | eth0 | Yui (L1) | 10.80.4.110/30 |
+| Rei | eth1 | Switch-Quarters | 10.80.0.1/23 |
+| Shinji | eth0 | Yui (L7) | 10.80.4.134/30 |
+| Shinji | eth1 | Switch-Garden | 10.80.4.1/27 |
+| Mari | eth0 | Yui (L8) | 10.80.4.138/30 |
+| Mari | eth1 | Switch-Dock | 10.80.4.33/28 |
+| Kaworu | eth0 | Hikari (L6) | 10.80.4.130/30 |
+| Kaworu | eth1 | Switch-Relay | 10.80.3.225/27 |
+| Fuyutsuki | eth0 | Gendou (L10) | 10.80.4.146/30 |
+| Fuyutsuki | eth1 | Switch-Terminal | 10.80.4.57/29 |
+| Fuyutsuki | eth2 | Maya (L5) | 10.80.4.125/30 |
+| Fuyutsuki | eth3 | Toji (L12) | 10.80.4.153/30 |
+| Maya | eth0 | Fuyutsuki (L5) | 10.80.4.126/30 |
+| Maya | eth1 | Switch-Medic | 10.80.3.193/27 |
+| Toji | eth0 | Fuyutsuki (L12) | 10.80.4.154/30 |
+| Toji | eth1 | Switch-Dogma | 10.80.4.73/29 |
+| Misato | eth0 | Gendou (L11) | 10.80.4.150/30 |
+| Misato | eth1 | Switch-Cage | 10.80.4.65/29 |
+| Shigeru | eth0 | Gendou (L13) | 10.80.4.158/30 |
+| Shigeru | eth1 | Switch-Monolith | 10.80.4.81/29 |
+| Shigeru | eth2 | Makoto (L14) | 10.80.4.161/30 |
+| Makoto | eth0 | Shigeru (L14) | 10.80.4.162/30 |
+| Makoto | eth1 | Switch-Radar | 10.80.4.89/29 |
+| Asuka | eth0 | Gendou (L15) | 10.80.4.166/30 |
+| Asuka | eth1 | Switch-Archive | 10.80.4.97/30 |
+| Asuka | eth2 | Ritsuko (L9) | 10.80.4.141/30 |
+| Asuka | eth3 | Kensuke (L4) | 10.80.4.121/30 |
+| Kensuke | eth0 | Asuka (L4) | 10.80.4.122/30 |
+| Kensuke | eth1 | Switch-Bunker | 10.80.3.129/26 |
+| Ritsuko | eth0 | Asuka (L9) | 10.80.4.142/30 |
+| Ritsuko | eth1 | Switch-Lab | 10.80.4.49/29 |
+| Kaji | eth0 | Gendou (L16) | 10.80.4.170/30 |
+| Kaji | eth1 | Switch-Intel | 10.80.4.101/30 |
+
+Script per router: `scripts/soal2/<router>.sh`.
+- `bash /root/<router>.sh` memasang IP dan forwarding.
+- `bash /root/<router>.sh cek` menampilkan `ip -br`, nilai `ip_forward`, dan ping ke tiap router tetangga (tiap link teruji dari kedua sisi).
+
+**Bukti `ip -br`** (Gendou, dengan `eth0` mendapat `192.168.122.x` dari NAT1 dan `ip_forward = 1`):
+
+![ip -br Gendou](img/2-gendou.png)
+
+Hikari:
+
+![ip -br Shigeru](img/2-hikari.png)
 
 
+Yui coba ping Hikari tapi gagal karena memang seharusnya gagal:
+
+![ip -br Shigeru](img/2-ping-gagal.png)
+
+---
+
+## Soal 3: Pulau-pulau yang terpisah (routing statis)
+
+Rute statis dengan jumlah sesedikit mungkin. Router selain Gendou hanya memiliki satu default route ke atas dan rute untuk subnet di bawahnya. Gendou memakai default route ke NAT1 (diperoleh dari DHCP). Subnet link /30 ikut dirutekan agar semua IP interface router dapat dijangkau.
+
+**Ringkasan CIDR:** subnet satu cabang yang dapat digabung tepat hanya pada cabang Shigeru, yaitu Monolith `10.80.4.80/29` dan Radar `10.80.4.88/29` menjadi `10.80.4.80/28`. Cabang lain tidak dapat digabung karena blok-nya tidak berurutan atau tidak sejajar (misalnya Garden `.0/27` dan Dock `.32/28` menghasilkan 48 alamat, bukan pangkat dua).
+
+| Router | Default via | Rute statis |
+|---|---|---|
+| Gendou | NAT1 (DHCP) | Via Hikari (10.80.4.114): `10.80.2.0/24`, `10.80.3.224/27`, `10.80.4.128/30`<br>Via Yui (10.80.4.118): `10.80.0.0/23`, `10.80.3.0/25`, `10.80.4.0/27`, `10.80.4.32/28`, `10.80.4.108/30`, `10.80.4.132/30`, `10.80.4.136/30`<br>Via Fuyutsuki (10.80.4.146): `10.80.3.192/27`, `10.80.4.56/29`, `10.80.4.72/29`, `10.80.4.124/30`, `10.80.4.152/30`<br>Via Misato (10.80.4.150): `10.80.4.64/29`<br>Via Shigeru (10.80.4.158): `10.80.4.80/28`, `10.80.4.160/30`<br>Via Asuka (10.80.4.166): `10.80.3.128/26`, `10.80.4.48/29`, `10.80.4.96/30`, `10.80.4.120/30`, `10.80.4.140/30`<br>Via Kaji (10.80.4.170): `10.80.4.100/30` |
+| Yui | 10.80.4.117 | `10.80.0.0/23` via Rei; `10.80.4.0/27` via Shinji; `10.80.4.32/28` via Mari |
+| Hikari | 10.80.4.113 | `10.80.3.224/27` via Kaworu |
+| Fuyutsuki | 10.80.4.145 | `10.80.3.192/27` via Maya; `10.80.4.72/29` via Toji |
+| Asuka | 10.80.4.165 | `10.80.3.128/26` via Kensuke; `10.80.4.48/29` via Ritsuko |
+| Shigeru | 10.80.4.157 | `10.80.4.88/29` via Makoto |
+| Rei, Shinji, Mari, Kaworu, Maya, Toji, Misato, Makoto, Kensuke, Ritsuko, Kaji | parent masing-masing | Tidak ada |
+
+Script: `scripts/soal3/<router>-route.sh`. Memakai `ip route replace`, sehingga aman dijalankan berulang. Node uji memakai IP statis dari config `interfaces`.
+
+**Bukti: Armisael dapat ping Lilith, Sachiel, dan Comm-Net**
+
+![Ping dari Armisael](img/03-ping-armisael-berhasil.png)
+
+Nilai TTL sesuai jalur: ke Lilith `ttl=60` (melewati Shigeru, Gendou, Fuyutsuki, Toji), ke Sachiel `ttl=60` (Shigeru, Gendou, Asuka, Kensuke), ke Comm-Net `ttl=61` (Shigeru, Gendou, Hikari).
+
+**Catatan pemecahan masalah.** Pada pengujian ulang setelah server dipulihkan, ping Armisael ke Lilith sempat gagal sementara Sachiel dan Comm-Net berhasil. Itu menunjukkan jalur Armisael ke Gendou sehat dan masalahnya ada di jalur menuju Lilith. Pencarian bertahap (ping ke `10.80.4.146`, `.154`, `.73`, `.74`) menunjuk ke Fuyutsuki, yang rutenya belum terpasang. Setelah `fuyutsuki-route.sh` dijalankan, Lilith dapat dijangkau.
+
+![Lilith sempat gagal](img/03-ping-armisael-lilith-gagal.png)
+
+---
+
+## Soal 4: Haus kabar dari dunia luar (NAT dan DNS)
+
+Konfigurasi NAT di Gendou:
+
+```
+iptables -t nat -A POSTROUTING -s 10.80.0.0/16 -o eth0 -j MASQUERADE
+```
+
+- **Tidak bergantung pada IP NAT1:** `MASQUERADE` memakai IP interface `eth0` saat ini, jadi tidak ada IP tetap yang perlu diubah ketika NAT1 berganti alamat.
+- **Hanya prefix internal yang diterjemahkan:** `-s 10.80.0.0/16`.
+- **Traffic antar-LAN tidak diterjemahkan:** `-o eth0` membatasi rule pada paket yang keluar lewat NAT1, sehingga traffic antar-LAN tetap membawa alamat asli pengirim.
+- **DNS:** node yang memasang paket diberi `nameserver 8.8.8.8` (script `dns.sh`; juga tertulis di config `interfaces`).
+
+Script: `scripts/soal4/gendou-nat.sh`, `scripts/soal4/dns.sh`, `scripts/soal4/cek4.sh`.
+
+**Bukti: ping 8.8.8.8, resolve, dan ping `deb.debian.org` dari Armisael dan Lilith**
+
+![Bukti internet dan DNS](img/04-cek4-lilith-armisael.png)
+
+**Bukti: counter rule NAT di Gendou** (counter awal 0, naik menjadi 10 paket setelah pengujian; rule tetap satu baris setelah script dijalankan dua kali):
+
+![Counter NAT](img/04-counter-nat-gendou.png)
+
+Counter NAT hanya menghitung paket pertama tiap koneksi (sisanya lewat conntrack), jadi kenaikannya kecil.
+
+---
+
+## Soal 5: Pintu depan dikunci rapat (firewall Gendou)
+
+Di Gendou, policy `INPUT` dan `FORWARD` diubah menjadi `DROP`, lalu dibuka empat hal ditambah loopback dan DHCP:
+
+| Kebutuhan soal | Rule |
+|---|---|
+| (a) Balasan koneksi yang sudah ada | `INPUT` dan `FORWARD`: `-m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` |
+| (b) Internal ke internet | `FORWARD -s 10.80.0.0/16 ! -i eth0 -o eth0 -j ACCEPT` |
+| (c) Antar-LAN | `FORWARD -s 10.80.0.0/16 -d 10.80.0.0/16 ! -i eth0 ! -o eth0 -j ACCEPT` |
+| (d) Internal ke Gendou | `INPUT -s 10.80.0.0/16 ! -i eth0 -j ACCEPT` |
+| Loopback | `INPUT -i lo -j ACCEPT` |
+| DHCP dari NAT1 | `INPUT -i eth0 -p udp --sport 67 --dport 68 -j ACCEPT` |
+
+Koneksi baru dari sisi NAT1 tidak cocok dengan rule mana pun sehingga dibuang oleh policy `DROP`. Rule internal memakai `! -i eth0` agar paket dari sisi NAT1 yang memalsukan alamat `10.80.x.x` tetap ditolak.
+
+Semuanya ditulis di satu script gabungan `gendo.sh` (soal 2 sampai 5: IP dan forwarding, rute, NAT dan DNS, firewall). Pada screenshot, script tersebut dijalankan dengan nama `firewall-gendou.sh` (isi sama).
+
+**Bukti `iptables -S` di Gendou** (policy `INPUT DROP` dan `FORWARD DROP`, `ip_forward = 1`, 25 rute, `MASQUERADE` masih ada):
+
+![iptables -S Gendou](img/05-iptables-gendou.png)
+
+**Bukti ping 8.8.8.8 dari Armisael masih berhasil** (juga DNS dan antar-LAN):
+
+![cek5 Armisael](img/05-cek5-armisael.png)
+
+---
+
+## Soal 6: Alamat para pilot (IP statis host)
+
+Semua node non-router diberi IP statis dan gateway pada `/etc/network/interfaces`, sehingga tetap ada setelah restart. Contoh (Unit-01):
+
+```
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet static
+    address 10.80.4.66
+    netmask 255.255.255.248
+    gateway 10.80.4.65
+    up echo nameserver 8.8.8.8 > /etc/resolv.conf
+```
+
+| Node | IP / prefix | Gateway |
+|---|---|---|
+| Quarters | 10.80.0.2/23 | 10.80.0.1 |
+| Comm-Net | 10.80.2.2/24 | 10.80.2.1 |
+| Hangar-Crew | 10.80.3.2/25 | 10.80.3.1 |
+| Sachiel | 10.80.3.130/26 | 10.80.3.129 |
+| Pen-Pen | 10.80.3.194/27 | 10.80.3.193 |
+| Medic-Bay | 10.80.3.195/27 | 10.80.3.193 |
+| Relay-Node | 10.80.3.226/27 | 10.80.3.225 |
+| Garden-Staff | 10.80.4.2/27 | 10.80.4.1 |
+| Dock-Crew | 10.80.4.34/28 | 10.80.4.33 |
+| Entry-Plug | 10.80.4.50/29 | 10.80.4.49 |
+| Dummy-Plug | 10.80.4.51/29 | 10.80.4.49 |
+| Magi-Casper | 10.80.4.58/29 | 10.80.4.57 |
+| Magi-Balthasar | 10.80.4.59/29 | 10.80.4.57 |
+| Magi-Melchior | 10.80.4.60/29 | 10.80.4.57 |
+| Unit-01 | 10.80.4.66/29 | 10.80.4.65 |
+| Unit-02 | 10.80.4.67/29 | 10.80.4.65 |
+| Unit-00 | 10.80.4.68/29 | 10.80.4.65 |
+| Lilith | 10.80.4.74/29 | 10.80.4.73 |
+| Adam | 10.80.4.75/29 | 10.80.4.73 |
+| Zeruel | 10.80.4.82/29 | 10.80.4.81 |
+| Armisael | 10.80.4.83/29 | 10.80.4.81 |
+| Radar-Array | 10.80.4.90/29 | 10.80.4.89 |
+| Archive-Vault | 10.80.4.98/30 | 10.80.4.97 |
+| Spy | 10.80.4.102/30 | 10.80.4.101 |
+| Tokyo3-Core | 10.80.4.106/30 | 10.80.4.105 |
+
+Konfigurasi lengkap semua node: `scripts/interfaces-semua-node.md`.
+
+**Bukti:** `ip -br` Unit-01 (`10.80.4.66/29`) dan Spy (`10.80.4.102/30`):
+
+![IP Unit-01 dan Spy](img/10-baseline-unit01-spy.png)
+
+Magi-Casper (`10.80.4.58/29`, default route `via 10.80.4.57`):
+
+![IP Casper](img/12-before-1.png)
+
+
+---
+
+## Soal 7: Membangunkan MAGI
+
+`iptables` dan `netcat-traditional` dipasang di Casper, Balthasar, dan Melchior lewat `/root/casper.sh`, `/root/balthasar.sh`, `/root/melchior.sh`. Listener dinyalakan sesuai glosarium: Casper 5000, Balthasar 5000 dan 5001, Melchior 5000. Karena `nc` traditional selesai setelah satu koneksi, listener dibungkus loop dan pesan disimpan ke `/root/nc-<port>.log`.
+
+Script: `scripts/soal7/casper.sh`, `balthasar.sh`, `melchior.sh`, `kirim7.sh`.
+
+**Listener aktif di ketiga node:**
+
+![Listener MAGI](img/07-listener-magi.png)
+
+**Lilith mengirim pesan ke ketiganya dan ke port 5001 Balthasar** (semua `exit code: 0`):
+
+![Lilith kirim pesan](img/07-kirim-lilith.png)
+
+**Pesan yang diterima:**
+
+![Pesan di Melchior dan Balthasar](img/07-pesan-melchior-balthasar.png)
+
+![Pesan di Casper](img/07-pesan-casper.png)
+
+Karena `nc` busybox tidak mencetak error, exit code saja tidak cukup; bukti utama adalah isi log di sisi penerima.
+
+---
+
+## Soal 8: Mengenali kondisi normal
+
+Pen-Pen melayani TCP 80 (`Welcome to {hostname}`). Tokyo3-Core melayani TCP 80 (`Welcome to {hostname}`) dan TCP 8080 (`syifa imutz`). Port yang tidak dilayani (22) harus langsung gagal, bukan menggantung. Pengukuran durasi memakai milidetik.
+
+Script: `scripts/soal8/penpen.sh`, `tokyo3.sh`, `kirim8.sh`.
+
+**Hasil awal** (port yang dilayani menjawab, durasi sekitar 1 detik karena server menutup koneksi 1 detik setelah menjawab):
+
+![nc awal](img/08-nc-awal.png)
+
+**Hasil akhir** (port 22 `exit code: 1` dengan durasi 7 ms dan 4 ms, jadi gagal seketika; seandainya menggantung, durasinya 3000 ms sesuai batas `-w 3`):
+
+![nc akhir](img/08-nc-akhir.png)
+
+
+---
+
+## Soal 9: Jalur belakang diutak-atik
+
+`break_routing.sh` dijalankan di Shigeru tanpa dibaca. Penyebab dicari dengan merekam kondisi Shigeru sebelum dan sesudah sabotase (`diag9.sh`), lalu dibandingkan dengan `diff`.
+
+**Kondisi sebelum sabotase (`before.txt`):**
+
+![before 1](img/09-before-1.png)
+![before 2](img/09-before-2.png)
+
+**Kondisi sesudah sabotase (`after.txt`):**
+
+![after 1](img/09-after-1.png)
+![after 2](img/09-after-2.png)
+
+**Penyebab (4 perubahan):**
+
+| # | Bagian | Sebelum | Sesudah |
+|---|---|---|---|
+| 1 | `ip_forward` | `1` | `0` |
+| 2 | Default route | `default via 10.80.4.157 dev eth0` (ke Gendou) | `default via 10.80.4.162 dev eth2` (ke Makoto) |
+| 3 | Rute ke Dogma | tidak ada | `blackhole 10.80.4.72/29` |
+| 4 | `ip rule` | hanya prioritas 0, 32766, 32767 | tambahan `90: from all iif eth1 lookup 100`; tabel 100 berisi `unreachable default` |
+
+**Kenapa gejalanya begitu:**
+- Armisael masih dapat ping gateway-nya (`10.80.4.81`) karena alamat itu milik Shigeru sendiri (tabel `local`, dicocokkan lebih dulu dari rule 90) sehingga tidak perlu diteruskan.
+- Lilith tidak mendapat jawaban dari Armisael karena tiga hal sekaligus: `ip_forward = 0` membuat Shigeru tidak meneruskan paket dari Gendou ke Armisael; `blackhole 10.80.4.72/29` membuang balasan Armisael ke subnet Lilith; dan rule 90 mengarahkan semua paket yang masuk dari sisi Armisael ke tabel 100 yang berisi `unreachable default`.
+- Default route ke Makoto membuat paket tujuan luar berputar ke bawah, bukan ke Gendou.
+- Karena penyebabnya lebih dari satu, memperbaiki satu saja tidak cukup untuk memulihkan koneksi.
+
+**Perbaikan:** `scripts/soal9/fix9.sh` (mengaktifkan kembali `ip_forward`, menghapus rule 90 dan mengosongkan tabel 100, menghapus rute blackhole, mengembalikan default route ke Gendou). Hasilnya dibandingkan dengan `before.txt` dan sama persis:
+
+![fix9](img/09-fix.png)
+
+**Bukti Lilith dapat ping Armisael** (normal, rusak 100% loss, lalu pulih):
+
+![Ping Lilith ke Armisael](img/09-ping-lilith.png)
+
+---
+
+## Soal 10: Para pilot terkunci di dalam
+
+`break_nat.sh` dijalankan di Misato dan di Gendo (file sama) tanpa dibaca. Kondisi kedua router direkam sebelum dan sesudah (`diag10.sh`).
+
+**Baseline: Unit-01 dan Spy sama-sama dapat ping 8.8.8.8 dan Lilith:**
+
+![Baseline](img/10-baseline-unit01-spy.png)
+
+**Kondisi sebelum sabotase** Misato dan Gendou:
+
+![before Misato 1](img/10-before-misato-1.png)
+![before Misato 2](img/10-before-misato-2.png)
+![before Gendou 1](img/10-before-gendou-1.png)
+![before Gendou 2](img/10-before-gendou-2.png)
+![before Gendou 3](img/10-before-gendou-3.png)
+
+**Gejala: Unit-01 gagal ping 8.8.8.8 (100% loss) tetapi berhasil ping Lilith, sedangkan Spy tetap normal:**
+
+![Gejala](img/10-gejala-unit01-spy.png)
+
+**Kondisi sesudah sabotase:**
+
+![after Misato 1](img/10-after-misato-1.png)
+![after Misato 2](img/10-after-misato-2.png)
+![after Gendou 1](img/10-after-gendou-1.png)
+![after Gendou 2](img/10-after-gendou-2.png)
+![after Gendou 3](img/10-after-gendou-3.png)
+
+**Penyebab (hanya tabel nat yang berubah; rute, `ip rule`, `ip_forward`, `rp_filter`, dan filter sama):**
+
+| # | Node | Rule tambahan |
+|---|---|---|
+| 1 | Misato | `-t nat -A POSTROUTING -s 10.80.4.64/29 ! -d 10.80.0.0/16 -o eth0 -j SNAT --to-source 172.31.99.1` |
+| 2 | Gendou | `-t nat -A POSTROUTING -s 10.80.4.64/29 -o eth0 -j RETURN` (diletakkan sebelum `MASQUERADE`) |
+
+**Kenapa Cage terdampak tetapi Intel tidak:** kedua rule hanya cocok untuk sumber `10.80.4.64/29`, yaitu subnet Cage. Subnet Intel (Spy) `10.80.4.100/30` tidak cocok. Ping Cage ke Lilith tetap normal karena rule di Misato mengecualikan tujuan internal (`! -d 10.80.0.0/16`) dan rule `RETURN` di Gendou hanya berlaku untuk paket yang keluar lewat `eth0` (NAT1), sedangkan traffic antar-LAN tidak keluar lewat `eth0`.
+
+**Kenapa traffic internet Cage gagal:**
+- Di Misato, alamat sumber Cage ditulis ulang menjadi `172.31.99.1`, alamat palsu di luar `10.80.0.0/16`. Di Gendou, paket itu tidak cocok dengan rule `FORWARD` (b) sehingga dibuang oleh policy `DROP`.
+- Di Gendou, rule `RETURN` membuat paket Cage keluar dari chain NAT tanpa melewati `MASQUERADE`, sehingga alamat privat `10.80.4.x` keluar ke internet dan balasannya tidak pernah kembali.
+- Keduanya harus diperbaiki: jika hanya rule Misato yang dihapus, sumber kembali `10.80.4.x` dan rule `RETURN` di Gendou menggagalkan paket yang sama.
+
+**Perbaikan:** `scripts/soal10/fix10.sh` (dijalankan di Misato dan Gendou; menghapus kedua rule). Hasilnya sama persis dengan kondisi awal:
+
+![fix10](img/10-fix.png)
+
+**Bukti Unit-01 dapat ping 8.8.8.8 kembali:**
+
+![Unit-01 setelah perbaikan](img/10-unit01-setelah-fix.png)
+
+**Router yang menerjemahkan alamat sumber: Gendou.** Hanya Gendou yang terhubung ke NAT1, dan rule `MASQUERADE` untuk `10.80.0.0/16 -o eth0` di sanalah yang menerjemahkan. Misato tidak boleh menerjemahkan apa pun (SNAT di Misato adalah bagian dari sabotase). Counter `MASQUERADE` di Gendou naik (38 paket):
+
+![Counter NAT](img/10-counter-nat.png)
+
+---
+
+## Soal 11: Casper harus jadi hantu
+
+Aturan di Casper (`scripts/soal11/casper11.sh`):
+
+```
+iptables -P INPUT ACCEPT
+iptables -F INPUT
+iptables -A INPUT -i lo -j ACCEPT
+iptables -A INPUT -p icmp --icmp-type echo-request -j DROP
+iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables -A INPUT -p tcp --dport 5000 -j ACCEPT
+iptables -P INPUT DROP
+```
+
+- Ping masuk (`echo-request`, ICMP tipe 8) dibuang dari siapa pun, termasuk perangkat satu switch.
+- Casper tetap dapat mem-ping siapa saja karena balasannya cocok dengan `ESTABLISHED`.
+- TCP 5000 tetap hidup.
+
+**Bukti dari Balthasar dan Lilith:** ping ke Casper 100% loss, `nc` ke port 5000 `exit code: 0`:
+
+![Balthasar dan Lilith](img/11-cek-balthasar-lilith.png)
+
+**Bukti dari Casper:** ping ke Balthasar dan Lilith berhasil. Counter baris DROP icmp tipe 8 = 6 paket (504 byte), yaitu 3 ping dari Balthasar dan 3 dari Lilith masing-masing 84 byte. Counter TCP 5000 = 2 paket, yaitu dua koneksi `nc`.
+
+![Casper](img/11-casper.png)
+
+---
+
+## Soal 12: Teknisi yang kelewat semangat
+
+`break_fw.sh` dijalankan di Casper tanpa dibaca. Kondisi direkam sebelum dan sesudah (`diag12.sh`).
+
+**Kondisi sebelum sabotase** (hasil soal 11):
+
+![before 1](img/12-before-1.png)
+![before 2](img/12-before-2.png)
+
+**Baseline uji:** Casper dapat ping 8.8.8.8 dan `apt-get update` berhasil:
+
+![Baseline Casper](img/12-baseline-casper.png)
+
+Dari unit-02, ping ke Casper gagal dan `nc` ke 5000 `exit code: 0`:
+
+![Baseline unit-02](img/12-baseline-unit02.png)
+
+**Gejala:** Unit-00 tidak dapat menyambung ke TCP 5000 (`exit code: 1`), dan Casper gagal ping 8.8.8.8 serta `apt-get update` (`Temporary failure resolving 'deb.debian.org'`):
+
+![Gejala Unit-00](img/12-gejala-unit00.png)
+![Gejala Casper](img/12-gejala-casper.png)
+
+**Kondisi sesudah sabotase:**
+
+![after 1](img/12-after-1.png)
+![after 2](img/12-after-2.png)
+
+**Penyebab (4 perubahan):**
+
+| # | Bagian | Sebelum | Sesudah |
+|---|---|---|---|
+| 1 | INPUT | `-p icmp --icmp-type 8 -j DROP` (hanya ping masuk) | `-p icmp -j DROP` (semua ICMP) |
+| 2 | INPUT | ada `RELATED,ESTABLISHED -j ACCEPT` | hilang |
+| 3 | INPUT | ada `-p tcp --dport 5000 -j ACCEPT` | hilang |
+| 4 | OUTPUT | tidak ada rule | `-p udp --dport 53 -j DROP` |
+
+Rute, `resolv.conf`, `ip rule`, sysctl, serta tabel nat, mangle, dan raw tidak berubah.
+
+**Kenapa gejalanya begitu:**
+- Ping 8.8.8.8 gagal: balasan ping adalah ICMP tipe 0 (`echo-reply`), dan rule #1 membuang semua ICMP, termasuk balasan itu.
+- `apt-get update` gagal: query DNS keluar dibuang oleh rule #4. Kalaupun DNS lolos, rule #2 yang hilang membuat balasan apa pun dibuang oleh policy INPUT `DROP`. Perlu dicatat `apt-get update` tetap mengembalikan exit code 0 ketika hanya gagal fetch (peringatan `W:`), jadi hasilnya dibaca dari pesan, bukan dari exit code.
+- Unit-00 tidak dapat `nc` ke port 5000: rule #3 hilang sehingga SYN dibuang oleh policy `DROP`.
+- Ping ke Casper tetap ditolak: itu memang benar dan sesuai tujuan hardening.
+
+**Perbaikan** (`scripts/soal12/fix12.sh`) tanpa membatalkan tujuan hardening: policy INPUT tetap `DROP`, ping masuk tetap ditolak (hanya tipe 8), masuk yang lain tetap ditolak kecuali `lo`, balasan koneksi, dan TCP 5000. Rule OUTPUT pemblokir DNS dihapus. Hasilnya sama persis dengan kondisi awal:
+
+![fix12](img/12-fix.png)
+
+**Bukti akhir: Casper dapat ping 8.8.8.8 dan `apt-get update` berhasil, policy INPUT tetap `DROP`:**
+
+![cek12 Casper](img/12-cek-casper-setelah.png)
+
+**Bukti akhir: `nc` dari Unit-00 ke Casper:5000 berhasil (`exit code: 0`), ping ke Casper tetap ditolak:**
+
+![cek12 Unit-00](img/12-cek-unit00-setelah.png)
+
+**Pesan yang diterima Casper di port 5000** (termasuk pesan dari Unit-00 dan pesan dari soal 11):
+
+![Pesan Casper](img/12-pesan-casper.png)
 
 ### Babak 3: Mengamankan MAGI dan Zona Sensitif
 

@@ -17,14 +17,6 @@
 | Tools | GNS3 |
 | Lokasi script | `/root` di tiap node (salinan ada di folder `scripts/`) |
 
-## Daftar Isi
-- [Status Pengerjaan](#status-pengerjaan)
-- [Topologi dan Konvensi](#topologi-dan-konvensi)
-- [Babak 1: Membangun Geofront (Soal 1 sampai 8)](#soal-1-markas-tanpa-peta-vlsm)
-- [Babak 2: Sabotase dan Hantu MAGI (Soal 9 sampai 12)](#soal-9-jalur-belakang-diutak-atik)
-- [Soal 13 sampai 20](#soal-13-sampai-20)
-- [Struktur Repository](#struktur-repository)
-
 ## Status Pengerjaan
 
 | Soal | Topik | Status | Catatan bukti |
@@ -47,15 +39,15 @@
 
 Topologi dari soal:
 
-![Topologi soal](img/00-topologi-soal.png)
+![Topologi soal](assets/00-topologi-soal.png)
 
 Topologi yang dibangun di GNS3 (label `ethX` tampak di tiap ujung kabel):
 
-![Topologi GNS3](img/00-topologi-gns3.png)
+![Topologi GNS3](assets/00-topologi-gns3.png)
 
 Detail interface Yui (eth0 ke Gendou, eth1 ke Switch-Hangar, eth2 ke Mari, eth3 ke Rei, eth4 ke Shinji):
 
-![Interface Yui](img/00-yui-eth.png)
+![Interface Yui](assets/00-yui-eth.png)
 
 Susunan router: Gendou terhubung langsung ke Hikari, Yui, Fuyutsuki, Shigeru, Misato, Kaji, dan Asuka. Cabang di bawahnya: Hikari (Kaworu), Yui (Rei, Shinji, Mari), Fuyutsuki (Maya, Toji), Shigeru (Makoto), Asuka (Kensuke, Ritsuko). Total 17 router dan 16 link antar-router.
 
@@ -123,7 +115,7 @@ Prefix kelompok `10.80.0.0/16` dibagi dengan VLSM untuk 17 LAN dan 16 link antar
 
 **Pohon IP** (subnet jalur Dummy-Plug ke Armisael dilingkari merah: Lab, L9, L15, L13, Monolith):
 
-![Pohon IP](img/01-pohon-ip.svg)
+![Pohon IP](assets/01-pohon-ip.svg)
 
 ---
 
@@ -190,16 +182,16 @@ Script per router: `scripts/soal2/<router>.sh`.
 
 **Bukti `ip -br`** (Gendou, dengan `eth0` mendapat `192.168.122.x` dari NAT1 dan `ip_forward = 1`):
 
-![ip -br Gendou](img/2-gendou.png)
+![ip -br Gendou](assets/2-gendou.png)
 
 Hikari:
 
-![ip -br Shigeru](img/2-hikari.png)
+![ip -br Shigeru](assets/2-hikari.png)
 
 
 Yui coba ping Hikari tapi gagal karena memang seharusnya gagal:
 
-![ip -br Shigeru](img/2-ping-gagal.png)
+![ip -br Shigeru](assets/2-ping-gagal.png)
 
 ---
 
@@ -223,13 +215,13 @@ Script: `scripts/soal3/<router>-route.sh`. Memakai `ip route replace`, sehingga 
 
 **Bukti: Armisael dapat ping Lilith, Sachiel, dan Comm-Net**
 
-![Ping dari Armisael](img/03-ping-armisael-berhasil.png)
+![Ping dari Armisael](assets/03-ping-armisael-berhasil.png)
 
 Nilai TTL sesuai jalur: ke Lilith `ttl=60` (melewati Shigeru, Gendou, Fuyutsuki, Toji), ke Sachiel `ttl=60` (Shigeru, Gendou, Asuka, Kensuke), ke Comm-Net `ttl=61` (Shigeru, Gendou, Hikari).
 
 **Catatan pemecahan masalah.** Pada pengujian ulang setelah server dipulihkan, ping Armisael ke Lilith sempat gagal sementara Sachiel dan Comm-Net berhasil. Itu menunjukkan jalur Armisael ke Gendou sehat dan masalahnya ada di jalur menuju Lilith. Pencarian bertahap (ping ke `10.80.4.146`, `.154`, `.73`, `.74`) menunjuk ke Fuyutsuki, yang rutenya belum terpasang. Setelah `fuyutsuki-route.sh` dijalankan, Lilith dapat dijangkau.
 
-![Lilith sempat gagal](img/03-ping-armisael-lilith-gagal.png)
+![Lilith sempat gagal](assets/03-ping-armisael-lilith-gagal.png)
 
 ---
 
@@ -250,11 +242,11 @@ Script: `scripts/soal4/gendou-nat.sh`, `scripts/soal4/dns.sh`, `scripts/soal4/ce
 
 **Bukti: ping 8.8.8.8, resolve, dan ping `deb.debian.org` dari Armisael dan Lilith**
 
-![Bukti internet dan DNS](img/04-cek4-lilith-armisael.png)
+![Bukti internet dan DNS](assets/04-cek4-lilith-armisael.png)
 
 **Bukti: counter rule NAT di Gendou** (counter awal 0, naik menjadi 10 paket setelah pengujian; rule tetap satu baris setelah script dijalankan dua kali):
 
-![Counter NAT](img/04-counter-nat-gendou.png)
+![Counter NAT](assets/04-counter-nat-gendou.png)
 
 Counter NAT hanya menghitung paket pertama tiap koneksi (sisanya lewat conntrack), jadi kenaikannya kecil.
 
@@ -279,11 +271,11 @@ Semuanya ditulis di satu script gabungan `gendo.sh` (soal 2 sampai 5: IP dan for
 
 **Bukti `iptables -S` di Gendou** (policy `INPUT DROP` dan `FORWARD DROP`, `ip_forward = 1`, 25 rute, `MASQUERADE` masih ada):
 
-![iptables -S Gendou](img/05-iptables-gendou.png)
+![iptables -S Gendou](assets/05-iptables-gendou.png)
 
 **Bukti ping 8.8.8.8 dari Armisael masih berhasil** (juga DNS dan antar-LAN):
 
-![cek5 Armisael](img/05-cek5-armisael.png)
+![cek5 Armisael](assets/05-cek5-armisael.png)
 
 ---
 
@@ -335,11 +327,11 @@ Konfigurasi lengkap semua node: `scripts/interfaces-semua-node.md`.
 
 **Bukti:** `ip -br` Unit-01 (`10.80.4.66/29`) dan Spy (`10.80.4.102/30`):
 
-![IP Unit-01 dan Spy](img/10-baseline-unit01-spy.png)
+![IP Unit-01 dan Spy](assets/10-baseline-unit01-spy.png)
 
 Magi-Casper (`10.80.4.58/29`, default route `via 10.80.4.57`):
 
-![IP Casper](img/12-before-1.png)
+![IP Casper](assets/12-before-1.png)
 
 
 ---
@@ -352,17 +344,17 @@ Script: `scripts/soal7/casper.sh`, `balthasar.sh`, `melchior.sh`, `kirim7.sh`.
 
 **Listener aktif di ketiga node:**
 
-![Listener MAGI](img/07-listener-magi.png)
+![Listener MAGI](assets/07-listener-magi.png)
 
 **Lilith mengirim pesan ke ketiganya dan ke port 5001 Balthasar** (semua `exit code: 0`):
 
-![Lilith kirim pesan](img/07-kirim-lilith.png)
+![Lilith kirim pesan](assets/07-kirim-lilith.png)
 
 **Pesan yang diterima:**
 
-![Pesan di Melchior dan Balthasar](img/07-pesan-melchior-balthasar.png)
+![Pesan di Melchior dan Balthasar](assets/07-pesan-melchior-balthasar.png)
 
-![Pesan di Casper](img/07-pesan-casper.png)
+![Pesan di Casper](assets/07-pesan-casper.png)
 
 Karena `nc` busybox tidak mencetak error, exit code saja tidak cukup; bukti utama adalah isi log di sisi penerima.
 
@@ -376,11 +368,11 @@ Script: `scripts/soal8/penpen.sh`, `tokyo3.sh`, `kirim8.sh`.
 
 **Hasil awal** (port yang dilayani menjawab, durasi sekitar 1 detik karena server menutup koneksi 1 detik setelah menjawab):
 
-![nc awal](img/08-nc-awal.png)
+![nc awal](assets/08-nc-awal.png)
 
 **Hasil akhir** (port 22 `exit code: 1` dengan durasi 7 ms dan 4 ms, jadi gagal seketika; seandainya menggantung, durasinya 3000 ms sesuai batas `-w 3`):
 
-![nc akhir](img/08-nc-akhir.png)
+![nc akhir](assets/08-nc-akhir.png)
 
 
 ---
@@ -391,13 +383,13 @@ Script: `scripts/soal8/penpen.sh`, `tokyo3.sh`, `kirim8.sh`.
 
 **Kondisi sebelum sabotase (`before.txt`):**
 
-![before 1](img/09-before-1.png)
-![before 2](img/09-before-2.png)
+![before 1](assets/09-before-1.png)
+![before 2](assets/09-before-2.png)
 
 **Kondisi sesudah sabotase (`after.txt`):**
 
-![after 1](img/09-after-1.png)
-![after 2](img/09-after-2.png)
+![after 1](assets/09-after-1.png)
+![after 2](assets/09-after-2.png)
 
 **Penyebab (4 perubahan):**
 
@@ -416,11 +408,11 @@ Script: `scripts/soal8/penpen.sh`, `tokyo3.sh`, `kirim8.sh`.
 
 **Perbaikan:** `scripts/soal9/fix9.sh` (mengaktifkan kembali `ip_forward`, menghapus rule 90 dan mengosongkan tabel 100, menghapus rute blackhole, mengembalikan default route ke Gendou). Hasilnya dibandingkan dengan `before.txt` dan sama persis:
 
-![fix9](img/09-fix.png)
+![fix9](assets/09-fix.png)
 
 **Bukti Lilith dapat ping Armisael** (normal, rusak 100% loss, lalu pulih):
 
-![Ping Lilith ke Armisael](img/09-ping-lilith.png)
+![Ping Lilith ke Armisael](assets/09-ping-lilith.png)
 
 ---
 
@@ -430,27 +422,27 @@ Script: `scripts/soal8/penpen.sh`, `tokyo3.sh`, `kirim8.sh`.
 
 **Baseline: Unit-01 dan Spy sama-sama dapat ping 8.8.8.8 dan Lilith:**
 
-![Baseline](img/10-baseline-unit01-spy.png)
+![Baseline](assets/10-baseline-unit01-spy.png)
 
 **Kondisi sebelum sabotase** Misato dan Gendou:
 
-![before Misato 1](img/10-before-misato-1.png)
-![before Misato 2](img/10-before-misato-2.png)
-![before Gendou 1](img/10-before-gendou-1.png)
-![before Gendou 2](img/10-before-gendou-2.png)
-![before Gendou 3](img/10-before-gendou-3.png)
+![before Misato 1](assets/10-before-misato-1.png)
+![before Misato 2](assets/10-before-misato-2.png)
+![before Gendou 1](assets/10-before-gendou-1.png)
+![before Gendou 2](assets/10-before-gendou-2.png)
+![before Gendou 3](assets/10-before-gendou-3.png)
 
 **Gejala: Unit-01 gagal ping 8.8.8.8 (100% loss) tetapi berhasil ping Lilith, sedangkan Spy tetap normal:**
 
-![Gejala](img/10-gejala-unit01-spy.png)
+![Gejala](assets/10-gejala-unit01-spy.png)
 
 **Kondisi sesudah sabotase:**
 
-![after Misato 1](img/10-after-misato-1.png)
-![after Misato 2](img/10-after-misato-2.png)
-![after Gendou 1](img/10-after-gendou-1.png)
-![after Gendou 2](img/10-after-gendou-2.png)
-![after Gendou 3](img/10-after-gendou-3.png)
+![after Misato 1](assets/10-after-misato-1.png)
+![after Misato 2](assets/10-after-misato-2.png)
+![after Gendou 1](assets/10-after-gendou-1.png)
+![after Gendou 2](assets/10-after-gendou-2.png)
+![after Gendou 3](assets/10-after-gendou-3.png)
 
 **Penyebab (hanya tabel nat yang berubah; rute, `ip rule`, `ip_forward`, `rp_filter`, dan filter sama):**
 
@@ -468,15 +460,15 @@ Script: `scripts/soal8/penpen.sh`, `tokyo3.sh`, `kirim8.sh`.
 
 **Perbaikan:** `scripts/soal10/fix10.sh` (dijalankan di Misato dan Gendou; menghapus kedua rule). Hasilnya sama persis dengan kondisi awal:
 
-![fix10](img/10-fix.png)
+![fix10](assets/10-fix.png)
 
 **Bukti Unit-01 dapat ping 8.8.8.8 kembali:**
 
-![Unit-01 setelah perbaikan](img/10-unit01-setelah-fix.png)
+![Unit-01 setelah perbaikan](assets/10-unit01-setelah-fix.png)
 
 **Router yang menerjemahkan alamat sumber: Gendou.** Hanya Gendou yang terhubung ke NAT1, dan rule `MASQUERADE` untuk `10.80.0.0/16 -o eth0` di sanalah yang menerjemahkan. Misato tidak boleh menerjemahkan apa pun (SNAT di Misato adalah bagian dari sabotase). Counter `MASQUERADE` di Gendou naik (38 paket):
 
-![Counter NAT](img/10-counter-nat.png)
+![Counter NAT](assets/10-counter-nat.png)
 
 ---
 
@@ -500,11 +492,11 @@ iptables -P INPUT DROP
 
 **Bukti dari Balthasar dan Lilith:** ping ke Casper 100% loss, `nc` ke port 5000 `exit code: 0`:
 
-![Balthasar dan Lilith](img/11-cek-balthasar-lilith.png)
+![Balthasar dan Lilith](assets/11-cek-balthasar-lilith.png)
 
 **Bukti dari Casper:** ping ke Balthasar dan Lilith berhasil. Counter baris DROP icmp tipe 8 = 6 paket (504 byte), yaitu 3 ping dari Balthasar dan 3 dari Lilith masing-masing 84 byte. Counter TCP 5000 = 2 paket, yaitu dua koneksi `nc`.
 
-![Casper](img/11-casper.png)
+![Casper](assets/11-casper.png)
 
 ---
 
@@ -514,26 +506,26 @@ iptables -P INPUT DROP
 
 **Kondisi sebelum sabotase** (hasil soal 11):
 
-![before 1](img/12-before-1.png)
-![before 2](img/12-before-2.png)
+![before 1](assets/12-before-1.png)
+![before 2](assets/12-before-2.png)
 
 **Baseline uji:** Casper dapat ping 8.8.8.8 dan `apt-get update` berhasil:
 
-![Baseline Casper](img/12-baseline-casper.png)
+![Baseline Casper](assets/12-baseline-casper.png)
 
 Dari unit-02, ping ke Casper gagal dan `nc` ke 5000 `exit code: 0`:
 
-![Baseline unit-02](img/12-baseline-unit02.png)
+![Baseline unit-02](assets/12-baseline-unit02.png)
 
 **Gejala:** Unit-00 tidak dapat menyambung ke TCP 5000 (`exit code: 1`), dan Casper gagal ping 8.8.8.8 serta `apt-get update` (`Temporary failure resolving 'deb.debian.org'`):
 
-![Gejala Unit-00](img/12-gejala-unit00.png)
-![Gejala Casper](img/12-gejala-casper.png)
+![Gejala Unit-00](assets/12-gejala-unit00.png)
+![Gejala Casper](assets/12-gejala-casper.png)
 
 **Kondisi sesudah sabotase:**
 
-![after 1](img/12-after-1.png)
-![after 2](img/12-after-2.png)
+![after 1](assets/12-after-1.png)
+![after 2](assets/12-after-2.png)
 
 **Penyebab (4 perubahan):**
 
@@ -554,19 +546,19 @@ Rute, `resolv.conf`, `ip rule`, sysctl, serta tabel nat, mangle, dan raw tidak b
 
 **Perbaikan** (`scripts/soal12/fix12.sh`) tanpa membatalkan tujuan hardening: policy INPUT tetap `DROP`, ping masuk tetap ditolak (hanya tipe 8), masuk yang lain tetap ditolak kecuali `lo`, balasan koneksi, dan TCP 5000. Rule OUTPUT pemblokir DNS dihapus. Hasilnya sama persis dengan kondisi awal:
 
-![fix12](img/12-fix.png)
+![fix12](assets/12-fix.png)
 
 **Bukti akhir: Casper dapat ping 8.8.8.8 dan `apt-get update` berhasil, policy INPUT tetap `DROP`:**
 
-![cek12 Casper](img/12-cek-casper-setelah.png)
+![cek12 Casper](assets/12-cek-casper-setelah.png)
 
 **Bukti akhir: `nc` dari Unit-00 ke Casper:5000 berhasil (`exit code: 0`), ping ke Casper tetap ditolak:**
 
-![cek12 Unit-00](img/12-cek-unit00-setelah.png)
+![cek12 Unit-00](assets/12-cek-unit00-setelah.png)
 
 **Pesan yang diterima Casper di port 5000** (termasuk pesan dari Unit-00 dan pesan dari soal 11):
 
-![Pesan Casper](img/12-pesan-casper.png)
+![Pesan Casper](assets/12-pesan-casper.png)
 
 ### Babak 3: Mengamankan MAGI dan Zona Sensitif
 

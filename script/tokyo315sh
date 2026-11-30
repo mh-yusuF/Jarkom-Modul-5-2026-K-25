@@ -1,0 +1,15 @@
+#!/bin/bash
+
+iptables -N TOKYO15 2>/dev/null || true
+iptables -F TOKYO15
+
+# Maksimal 5 paket ICMP per detik
+iptables -A TOKYO15 -m limit \
+  --limit 5/second --limit-burst 5 -j ACCEPT
+
+# Paket yang melebihi batas akan di-drop
+iptables -A TOKYO15 -j DROP
+
+# Terapkan hanya pada ICMP echo-request yang masuk
+iptables -C INPUT -p icmp --icmp-type echo-request -j TOKYO15 2>/dev/null ||
+iptables -I INPUT 1 -p icmp --icmp-type echo-request -j TOKYO15

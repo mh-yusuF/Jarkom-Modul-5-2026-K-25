@@ -19,22 +19,6 @@
 
 ## Status Pengerjaan
 
-| Soal | Topik | Status | Catatan bukti |
-|---|---|---|---|
-| 1 | VLSM dan pohon IP | Selesai | Tabel dan pohon ada; template spreadsheet belum diisi |
-| 2 | IP router dan forwarding | Selesai | Screenshot `ip -br` baru untuk Gendou, Shigeru, Misato; sisanya perlu ditambah |
-| 3 | Routing statis | Selesai | Lengkap |
-| 4 | NAT dan DNS | Selesai | Lengkap |
-| 5 | Firewall Gendou | Selesai | Lengkap |
-| 6 | IP statis host | Selesai | Screenshot ping gateway Unit-01 dan uji restart perlu ditambah |
-| 7 | Membangunkan MAGI | Selesai | Lengkap |
-| 8 | Kondisi normal Pen-Pen dan Tokyo3-Core | Selesai | Rename `tokyo3` menjadi `Tokyo3-Core` lalu ulangi tes port 80 |
-| 9 | Sabotase routing (Shigeru) | Selesai | Lengkap |
-| 10 | Sabotase NAT (Misato dan Gendou) | Selesai | Lengkap |
-| 11 | Casper jadi hantu | Selesai | Lengkap |
-| 12 | Sabotase firewall (Casper) | Selesai | Lengkap |
-| 13 sampai 20 | Lihat bagian akhir | Belum dikerjakan | |
-
 ## Topologi dan Konvensi
 
 Topologi dari soal:
